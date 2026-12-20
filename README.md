@@ -2,6 +2,8 @@
 
 A fast, zero-bloat TypeScript CLI for Hyperliquid perpetuals, powered by [`@siebly/hyperliquid-api`](https://www.npmjs.com/package/@siebly/hyperliquid-api), the leading community maintained open-source SDK for Hyperliquid.
 
+![hyperliquid-twap-cli live terminal demo](https://raw.githubusercontent.com/harbourlark/hyperliquid-twap-cli/main/assets/demo.gif)
+
 It gives you a live market overview, order book snapshots and streams, scaled limit order ladders, time-weighted (TWAP) slice execution, account positions and cancel-all, all from one small binary with no CLI framework dependencies.
 
 ## Features
