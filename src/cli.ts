@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+import { HyperliquidApiError } from '@siebly/hyperliquid-api';
+import { parseCliArgs, UsageError } from './args.js';
+import { runBook } from './commands/book.js';
+import { runCancelAll } from './commands/cancel-all.js';
+import { runLadder } from './commands/ladder.js';
+import { runMarkets } from './commands/markets.js';
+import { runPositions } from './commands/positions.js';
+import { runTwap } from './commands/twap.js';
+import { loadDotEnv } from './hyperliquid.js';
+
+const VERSION = '1.0.0';
+
+const HELP = `hl-twap: Hyperliquid perpetuals CLI powered by @siebly/hyperliquid-api
+
+Usage:
+  hl-twap <command> [options]
+
+Commands:
+  markets      Perpetual overview: mid price, 24h volume, open interest, annualised funding
+  book         L2 order book snapshot or live WebSocket stream
+  ladder       Scaled limit order ladder (dry-run by default)
+  twap         Time-weighted slice execution (dry-run by default)
+  positions    Account margin summary, positions and open orders
+  cancel-all   List or cancel open orders (dry-run by default)
+
+Run "hl-twap <command> --help" for command options.
+`;
+
+const COMMAND_HELP: Record<string, string> = {
+  markets: `Usage: hl-twap markets [--top N] [--sort volume|funding|oi] [--json] [--testnet]
+
+  --top N        Number of markets to show (default 20)
+  --sort FIELD   Sort by volume (default), funding or oi
+  --json         Print JSON instead of a table
+  --testnet      Use Hyperliquid testnet
+`,
+  book: `Usage: hl-twap book <COIN> [--levels N] [--once] [--duration SECONDS] [--testnet]
+
+  --levels N           Depth levels to display (default 10, max 20)
+  --once               Print one REST snapshot and exit
+  --duration SECONDS   Stop the live stream after this many seconds
+  --testnet            Use Hyperliquid testnet
+`,
+  ladder: `Usage: hl-twap ladder <COIN> <buy|sell> <TOTAL_SIZE> --from PRICE --to PRICE --levels N [options]
+
+  --from PRICE    Price of the first level
+  --to PRICE      Price of the last level
+  --levels N      Number of evenly spaced price levels (1 to 100)
+  --post-only     Use Alo (add liquidity only) instead of Gtc
+  --reduce-only   Mark orders as reduce only
+  --live          Submit the ladder (requires HYPERLIQUID_PRIVATE_KEY)
+  --testnet       Use Hyperliquid testnet
+`,
+  twap: `Usage: hl-twap twap <COIN> <buy|sell> <TOTAL_SIZE> --slices N --interval SECONDS [options]
+
+  --slices N         Number of slices
+  --interval SECONDS Seconds between slices (default 30, 0 sends slices back to back)
+  --offset-bps BPS   Limit price offset from mid in the aggressive direction (default 5)
+  --tif TIF          Ioc (default), Gtc or Alo
+  --reduce-only      Mark orders as reduce only
+  --live             Submit each slice (requires HYPERLIQUID_PRIVATE_KEY)
+  --testnet          Use Hyperliquid testnet
+`,
+  positions: `Usage: hl-twap positions [--address 0x...] [--json] [--testnet]
+
+  --address 0x...  Account address (defaults to HYPERLIQUID_ACCOUNT_ADDRESS)
+  --json           Print JSON instead of tables
+  --testnet        Use Hyperliquid testnet
+`,
+  'cancel-all': `Usage: hl-twap cancel-all [--coin COIN] [--live] [--testnet]
+
+  --coin COIN  Only cancel orders for this coin
+  --live       Cancel the listed orders (requires HYPERLIQUID_PRIVATE_KEY)
+  --testnet    Use Hyperliquid testnet
+
+  The account is read from HYPERLIQUID_ACCOUNT_ADDRESS.
+`,
+};
+
+function printHelp(topic?: string): void {
+  if (topic && COMMAND_HELP[topic]) {
+    console.log(COMMAND_HELP[topic]);
+    return;
+  }
+  console.log(HELP);
+}
+
+export async function main(argv: string[]): Promise<number> {
+  loadDotEnv();
+  let parsed;
+  try {
+    parsed = parseCliArgs(argv);
+  } catch (error) {
+    if (error instanceof UsageError) {
+      console.error(`Error: ${error.message}`);
+      return 2;
+    }
+    throw error;
+  }
+
+  switch (parsed.command) {
+    case 'help':
+      printHelp(parsed.topic);
+      return 0;
+    case 'version':
+      console.log(VERSION);
+      return 0;
+    case 'markets':
+      await runMarkets(parsed);
+      return 0;
+    case 'book':
+      await runBook(parsed);
+      return 0;
+    case 'ladder':
+      await runLadder(parsed);
+      return 0;
+    case 'twap':
+      await runTwap(parsed);
+      return 0;
+    case 'positions':
+      await runPositions(parsed);
+      return 0;
+    case 'cancel-all':
+      await runCancelAll(parsed);
+      return 0;
+  }
+}
+
+main(process.argv.slice(2))
+  .then((code) => {
+    if (code !== 0) {
+      process.exitCode = code;
+    }
+  })
+  .catch((error: unknown) => {
+    if (error instanceof UsageError) {
+      console.error(`Error: ${error.message}`);
+      process.exitCode = 2;
+      return;
+    }
+    if (error instanceof HyperliquidApiError) {
+      console.error(`Hyperliquid API error: ${error.message}`);
+      process.exitCode = 1;
+      return;
+    }
+    console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  });
