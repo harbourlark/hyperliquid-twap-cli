@@ -11,7 +11,7 @@ It gives you a live market overview, order book snapshots and streams, scaled li
 - **Market overview**: mid price, 24h notional volume, open interest and annualised funding for every perpetual, sortable by volume, funding or open interest.
 - **Order book**: one REST snapshot or a live WebSocket stream of top-of-book updates, with spread in USD and basis points.
 - **Scaled ladders**: evenly spaced limit order ladders between two prices, with canonical Hyperliquid price and size formatting, notional per level and weighted average entry.
-- **TWAP execution**: splits a total size into slices, refreshes the live mid before each slice and prices each slice with a basis point offset.
+- **TWAP execution and L2 impact preview**: splits a total size into slices, previews live L2 order-book slippage comparing a single market order against sliced execution (estimated VWAP, slippage in bps and USD savings), checks execution guardrails and exports schedules to CSV, JSON or JSONL.
 - **Account view**: margin summary, open positions and open orders for any address.
 - **Cancel all**: lists open orders in dry-run mode, optionally filtered by coin, and cancels them with `--live`.
 - **Safe by default**: `ladder`, `twap` and `cancel-all` run as dry-runs unless you add `--live`.
@@ -48,7 +48,7 @@ Copy `.env.example` to `.env` and fill in the values you need. Public commands s
 hl-twap markets [--top N] [--sort volume|funding|oi] [--json] [--testnet]
 hl-twap book <COIN> [--levels N] [--once] [--duration SECONDS] [--testnet]
 hl-twap ladder <COIN> <buy|sell> <TOTAL_SIZE> --from <PRICE> --to <PRICE> --levels <N> [--post-only] [--reduce-only] [--live] [--testnet]
-hl-twap twap <COIN> <buy|sell> <TOTAL_SIZE> --slices <N> --interval <SECONDS> [--offset-bps <BPS>] [--tif Ioc|Gtc|Alo] [--reduce-only] [--live] [--testnet]
+hl-twap twap <COIN> <buy|sell> <TOTAL_SIZE> --slices <N> --interval <SECONDS> [--offset-bps <BPS>] [--tif Ioc|Gtc|Alo] [--reduce-only] [--dry-run] [--plan] [--max-spread-bps <BPS>] [--max-slippage-bps <BPS>] [--max-notional-usd <USD>] [--out <FILE>] [--format csv|json|jsonl] [--live] [--testnet]
 hl-twap positions [--address 0x...] [--testnet] [--json]
 hl-twap cancel-all [--coin <COIN>] [--live] [--testnet]
 ```
@@ -134,26 +134,46 @@ Prices follow the Hyperliquid perpetual rules: up to 5 significant figures, at m
 ### twap
 
 ```bash
-# Dry-run with a short interval for a quick preview
+# Instant dry-run schedule plan with live L2 impact preview, guardrails and CSV export
+node dist/cli.js twap SOL buy 1500 --slices 5 --interval 30 --dry-run --plan \
+  --max-spread-bps 3 --max-slippage-bps 5 --max-notional-usd 25000 --out sol-plan.csv
+
+# Timed dry-run refreshing the live L2 book before each slice
 node dist/cli.js twap ETH buy 0.2 --slices 2 --interval 1
 
-# Passive sell slices that rest 10 bps above mid
-node dist/cli.js twap ETH sell 1 --slices 5 --interval 60 --offset-bps -10 --tif Alo
+# Passive sell slices that rest 10 bps above mid, exporting an audit trail in JSONL
+node dist/cli.js twap ETH sell 1 --slices 5 --interval 60 --offset-bps -10 --tif Alo --plan --out eth-plan.jsonl
 ```
 
 Example output:
 
 ```text
-ETH buy TWAP (mainnet): 0.2 ETH in 2 slices, every 1s, offset 5 bps, tif Ioc
-Mode: dry-run   szDecimals 4, asset index 1
+SOL buy TWAP (mainnet): 1500 SOL in 5 slices, every 30s, offset 5 bps, tif Ioc
+Mode: plan (instant dry-run)   szDecimals 2, asset index 5
+Guardrails: max spread 3.00 bps, max slippage 5.00 bps, max slice notional $25,000.00
 
-Slice 1/2: mid 1,544.25  ->  buy 0.1 ETH at 1,545 (Ioc)  [dry-run]
-Slice 2/2: mid 1,544.15  ->  buy 0.1 ETH at 1,544.9 (Ioc)  [dry-run]
+L2 impact preview (SOL asks: 2165.46 SOL / $124,425.06 across 20 levels, mid 57.4505, spread 0.17 bps):
+Strategy             Est. VWAP  Slippage (bps)  Est. notional (USD)  L2 depth
+-------------------  ---------  --------------  -------------------  -----------------
+Single market order  57.454897            0.77            86,182.35  15/20 levels
+TWAP (5 slices)         57.451            0.09            86,176.50  1/20 levels/slice
+Estimated savings from slicing: $5.85 (0.68 bps vs single market order, assuming book replenishment).
 
-Summary (dry-run): 2 of 2 slices planned, 0 remaining. No orders were submitted. Add --live to execute.
+Slice 1/5: mid 57.4505  ->  buy 300 SOL at 57.479 (Ioc, est. slip 0.09 bps)  [plan]
+Slice 2/5: mid 57.4505  ->  buy 300 SOL at 57.479 (Ioc, est. slip 0.09 bps)  [plan]
+Slice 3/5: mid 57.4505  ->  buy 300 SOL at 57.479 (Ioc, est. slip 0.09 bps)  [plan]
+Slice 4/5: mid 57.4505  ->  buy 300 SOL at 57.479 (Ioc, est. slip 0.09 bps)  [plan]
+Slice 5/5: mid 57.4505  ->  buy 300 SOL at 57.479 (Ioc, est. slip 0.09 bps)  [plan]
+
+Schedule written to sol-plan.csv (csv, 5 slices).
+
+Summary (plan): 5 of 5 slices ready, 0 remaining. No orders were submitted. Add --live to execute.
 ```
 
-`--offset-bps` moves the limit price away from the live mid in the aggressive direction: above mid for buys and below mid for sells. A negative value places slices passively. The default is 5 bps with `Ioc`. Press Ctrl+C to stop a running TWAP; the CLI finishes the current slice and prints a summary of accepted, rejected and remaining slices.
+- **L2 impact preview**: fetches the live order book via `RestClient.getOrderBook()` and compares a single lump-sum market order against sliced TWAP execution (estimated VWAP, slippage in bps, visible L2 levels consumed and estimated USD savings).
+- **Execution guardrails**: `--max-spread-bps`, `--max-slippage-bps` and `--max-notional-usd` (per-slice notional cap) flag and block slices when the live book is too wide or thin. Blocked slices are never submitted even with `--live`, and the CLI exits with status `1` when any slice is blocked.
+- **Schedule export**: `--out <file>` writes the full slice schedule and guardrail status to CSV, JSON or JSONL (inferred from the extension or set explicitly with `--format csv|json|jsonl`). Combine with `--plan` for an instant dry-run export without sleeping between slices.
+- **Pricing and interrupts**: `--offset-bps` moves the limit price away from the live mid in the aggressive direction (above mid for buys, below mid for sells; negative values place slices passively). Default is 5 bps with `Ioc`. Press Ctrl+C to stop a running TWAP; the CLI finishes the current slice and prints a summary of accepted, rejected, blocked and remaining slices.
 
 ### positions
 
@@ -191,12 +211,12 @@ npm run build       # compile to dist/
 npm test            # unit tests with node:test
 ```
 
-The unit tests cover canonical price and size formatting, ladder generation, TWAP slice sizing and offset pricing, and CLI argument parsing.
+The unit tests cover canonical price and size formatting, ladder generation, TWAP slice sizing and offset pricing, L2 order-book impact and slippage maths, execution guardrails, CSV/JSON/JSONL schedule export and CLI argument parsing.
 
 ## Resources
 
 - [`@siebly/hyperliquid-api` on npm](https://www.npmjs.com/package/@siebly/hyperliquid-api)
-- [Siebly Hyperliquid SDK documentation](https://sieblyio.github.io/docs/hyperliquid/)
+- [Hyperliquid TypeScript SDK docs](https://docs.siebly.com/hyperliquid/)
 - [Siebly blog](https://blog.siebly.io/)
 - [Hyperliquid order examples with JavaScript on testnet](https://blog.siebly.io/hyperliquid-testnet-order-javascript/)
 

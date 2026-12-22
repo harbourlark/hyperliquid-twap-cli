@@ -9,7 +9,7 @@ import { runPositions } from './commands/positions.js';
 import { runTwap } from './commands/twap.js';
 import { loadDotEnv } from './hyperliquid.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 const HELP = `hl-twap: Hyperliquid perpetuals CLI powered by @siebly/hyperliquid-api
 
@@ -54,13 +54,20 @@ const COMMAND_HELP: Record<string, string> = {
 `,
   twap: `Usage: hl-twap twap <COIN> <buy|sell> <TOTAL_SIZE> --slices N --interval SECONDS [options]
 
-  --slices N         Number of slices
-  --interval SECONDS Seconds between slices (default 30, 0 sends slices back to back)
-  --offset-bps BPS   Limit price offset from mid in the aggressive direction (default 5)
-  --tif TIF          Ioc (default), Gtc or Alo
-  --reduce-only      Mark orders as reduce only
-  --live             Submit each slice (requires HYPERLIQUID_PRIVATE_KEY)
-  --testnet          Use Hyperliquid testnet
+  --slices N               Number of slices
+  --interval SECONDS       Seconds between slices (default 30, 0 sends slices back to back)
+  --offset-bps BPS         Limit price offset from mid in the aggressive direction (default 5)
+  --tif TIF                Ioc (default), Gtc or Alo
+  --reduce-only            Mark orders as reduce only
+  --dry-run                Explicit dry-run mode (default; cannot combine with --live)
+  --plan                   Instant schedule preview from live L2 book without waiting between slices
+  --max-spread-bps BPS     Guardrail: block slice if live top-of-book spread exceeds BPS
+  --max-slippage-bps BPS   Guardrail: block slice if estimated L2 slippage exceeds BPS
+  --max-notional-usd USD   Guardrail: block slice if estimated slice notional exceeds USD
+  --out FILE               Export schedule to CSV, JSON or JSONL (inferred from extension)
+  --format FMT             Explicit export format: csv, json or jsonl (requires --out)
+  --live                   Submit each slice (requires HYPERLIQUID_PRIVATE_KEY)
+  --testnet                Use Hyperliquid testnet
 `,
   positions: `Usage: hl-twap positions [--address 0x...] [--json] [--testnet]
 

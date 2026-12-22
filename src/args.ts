@@ -2,6 +2,7 @@
  * Small argument parser built on Node.js built-ins only.
  */
 import { parseArgs, type ParseArgsConfig } from 'node:util';
+import { resolveExportFormat, type ExportFormat } from './schedule.js';
 
 export type CommandName = 'markets' | 'book' | 'ladder' | 'twap' | 'positions' | 'cancel-all';
 
@@ -51,6 +52,12 @@ export interface TwapOptions {
   reduceOnly: boolean;
   live: boolean;
   testnet: boolean;
+  plan?: boolean;
+  maxSpreadBps?: number;
+  maxSlippageBps?: number;
+  maxNotionalUsd?: number;
+  out?: string;
+  format?: ExportFormat;
 }
 
 export interface PositionsOptions {
@@ -267,6 +274,13 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
         'offset-bps': { type: 'string' },
         tif: { type: 'string' },
         'reduce-only': { type: 'boolean' },
+        'dry-run': { type: 'boolean' },
+        plan: { type: 'boolean' },
+        'max-spread-bps': { type: 'string' },
+        'max-slippage-bps': { type: 'string' },
+        'max-notional-usd': { type: 'string' },
+        out: { type: 'string' },
+        format: { type: 'string' },
         live: { type: 'boolean' },
         testnet: { type: 'boolean' },
       }, true);
@@ -275,12 +289,59 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
       if (str(values.slices) === undefined) {
         throw new UsageError('--slices is required');
       }
+      const live = bool(values.live);
+      const dryRun = bool(values['dry-run']);
+      const plan = bool(values.plan);
+      if (live && dryRun) {
+        throw new UsageError('Cannot combine --dry-run with --live');
+      }
+      if (live && plan) {
+        throw new UsageError('Cannot combine --plan with --live');
+      }
       const interval = parseNumber('interval', str(values.interval), 30);
       if (interval < 0) {
         throw new UsageError('--interval must be zero or greater');
       }
       const tifRaw = str(values.tif) ?? 'Ioc';
       const tif = normaliseTif(tifRaw);
+
+      const maxSpreadRaw = str(values['max-spread-bps']);
+      const maxSpreadBps = maxSpreadRaw === undefined ? undefined : parseNumber('max-spread-bps', maxSpreadRaw, 0);
+      if (maxSpreadBps !== undefined && maxSpreadBps <= 0) {
+        throw new UsageError('--max-spread-bps must be greater than zero');
+      }
+
+      const maxSlippageRaw = str(values['max-slippage-bps']);
+      const maxSlippageBps =
+        maxSlippageRaw === undefined ? undefined : parseNumber('max-slippage-bps', maxSlippageRaw, 0);
+      if (maxSlippageBps !== undefined && maxSlippageBps < 0) {
+        throw new UsageError('--max-slippage-bps must be zero or greater');
+      }
+
+      const maxNotionalRaw = str(values['max-notional-usd']);
+      const maxNotionalUsd =
+        maxNotionalRaw === undefined ? undefined : parseNumber('max-notional-usd', maxNotionalRaw, 0);
+      if (maxNotionalUsd !== undefined && maxNotionalUsd <= 0) {
+        throw new UsageError('--max-notional-usd must be greater than zero');
+      }
+
+      const out = str(values.out)?.trim();
+      const formatRaw = str(values.format);
+      if (values.out !== undefined && (!out || out.length === 0)) {
+        throw new UsageError('--out requires a file path');
+      }
+      if (formatRaw !== undefined && out === undefined) {
+        throw new UsageError('--format requires --out <file>');
+      }
+      let format: ExportFormat | undefined;
+      if (out !== undefined) {
+        try {
+          format = resolveExportFormat(out, formatRaw);
+        } catch (error) {
+          throw new UsageError(error instanceof Error ? error.message : String(error));
+        }
+      }
+
       return {
         command,
         coin: parseCoin(positionals[0]),
@@ -291,8 +352,14 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
         offsetBps: parseNumber('offset-bps', str(values['offset-bps']), 5),
         tif,
         reduceOnly: bool(values['reduce-only']),
-        live: bool(values.live),
+        live,
         testnet: bool(values.testnet),
+        ...(plan ? { plan: true } : {}),
+        ...(maxSpreadBps !== undefined ? { maxSpreadBps } : {}),
+        ...(maxSlippageBps !== undefined ? { maxSlippageBps } : {}),
+        ...(maxNotionalUsd !== undefined ? { maxNotionalUsd } : {}),
+        ...(out !== undefined ? { out } : {}),
+        ...(format !== undefined ? { format } : {}),
       };
     }
     case 'positions': {
