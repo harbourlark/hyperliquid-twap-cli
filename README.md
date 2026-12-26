@@ -219,6 +219,7 @@ The unit tests cover canonical price and size formatting, ladder generation, TWA
 - [Hyperliquid TypeScript SDK docs](https://docs.siebly.com/hyperliquid/)
 - [Siebly blog](https://blog.siebly.io/)
 - [Hyperliquid order examples with JavaScript on testnet](https://blog.siebly.io/hyperliquid-testnet-order-javascript/)
+- Related video walkthrough: [Hyperliquid VWAP Execution Bot in TypeScript: SDK Tutorial](https://youtu.be/GLOr6uYqF8s)
 
 ## Licence
 
