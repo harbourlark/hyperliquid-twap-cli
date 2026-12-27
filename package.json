@@ -39,5 +39,14 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/harbourlark/hyperliquid-twap-cli.git"
+  },
+  "homepage": "https://github.com/harbourlark/hyperliquid-twap-cli#readme",
+  "bugs": {
+    "url": "https://github.com/harbourlark/hyperliquid-twap-cli/issues"
+  },
+  "author": "harbourlark"
 }

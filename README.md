@@ -23,6 +23,19 @@ It gives you a live market overview, order book snapshots and streams, scaled li
 
 ## Installation
 
+From npm, with Node.js 20 or newer:
+
+```bash
+# Run without installing
+npx --yes hyperliquid-twap-cli --help
+
+# Or install globally, which adds the hl-twap command
+npm install -g hyperliquid-twap-cli
+hl-twap --help
+```
+
+Or from a clone of this repository:
+
 ```bash
 git clone https://github.com/harbourlark/hyperliquid-twap-cli.git
 cd hyperliquid-twap-cli
