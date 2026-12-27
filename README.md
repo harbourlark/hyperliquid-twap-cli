@@ -200,7 +200,7 @@ node dist/cli.js cancel-all --coin ETH --live
 - Use a dedicated Hyperliquid API Wallet (Agent Wallet) for `HYPERLIQUID_PRIVATE_KEY`. API wallets can trade on behalf of your account and have no withdrawal permissions.
 - Never use your main wallet private key, and never commit `.env` or share private keys.
 - `ladder`, `twap` and `cancel-all` are dry-runs by default. Review the dry-run output before adding `--live`.
-- Start on testnet with `--testnet` and small sizes before running live orders on mainnet.
+- Use `--testnet` to check that ladder, TWAP and cancellation orders are signed and submitted as expected without risking real money.
 - The account address is public information; the private key is the secret that signs orders.
 
 ## Development
