@@ -12,6 +12,7 @@ It gives you a live market overview, order book snapshots and streams, scaled li
 - **Order book**: one REST snapshot or a live WebSocket stream of top-of-book updates, with spread in USD and basis points.
 - **Scaled ladders**: evenly spaced limit order ladders between two prices, with canonical Hyperliquid price and size formatting, notional per level and weighted average entry.
 - **TWAP execution and L2 impact preview**: splits a total size into slices, previews live L2 order-book slippage comparing a single market order against sliced execution (estimated VWAP, slippage in bps and USD savings), checks execution guardrails and exports schedules to CSV, JSON or JSONL.
+- **Native Hyperliquid TWAP orders**: submit orders that Hyperliquid executes without keeping the CLI running, track progress from fills, export fills and cancel individual orders.
 - **Account view**: margin summary, open positions and open orders for any address.
 - **Cancel all**: lists open orders in dry-run mode, optionally filtered by coin, and cancels them with `--live`.
 - **Safe by default**: `ladder`, `twap` and `cancel-all` run as dry-runs unless you add `--live`.
@@ -62,6 +63,7 @@ hl-twap markets [--top N] [--sort volume|funding|oi] [--json] [--testnet]
 hl-twap book <COIN> [--levels N] [--once] [--duration SECONDS] [--testnet]
 hl-twap ladder <COIN> <buy|sell> <TOTAL_SIZE> --from <PRICE> --to <PRICE> --levels <N> [--post-only] [--reduce-only] [--live] [--testnet]
 hl-twap twap <COIN> <buy|sell> <TOTAL_SIZE> --slices <N> --interval <SECONDS> [--offset-bps <BPS>] [--tif Ioc|Gtc|Alo] [--reduce-only] [--dry-run] [--plan] [--max-spread-bps <BPS>] [--max-slippage-bps <BPS>] [--max-notional-usd <USD>] [--out <FILE>] [--format csv|json|jsonl] [--live] [--testnet]
+hl-twap native-twap <list|watch|fills|submit|cancel> [options]
 hl-twap positions [--address 0x...] [--testnet] [--json]
 hl-twap cancel-all [--coin <COIN>] [--live] [--testnet]
 ```
@@ -188,7 +190,26 @@ Summary (plan): 5 of 5 slices ready, 0 remaining. No orders were submitted. Add 
 - **Schedule export**: `--out <file>` writes the full slice schedule and guardrail status to CSV, JSON or JSONL (inferred from the extension or set explicitly with `--format csv|json|jsonl`). Combine with `--plan` for an instant dry-run export without sleeping between slices.
 - **Pricing and interrupts**: `--offset-bps` moves the limit price away from the live mid in the aggressive direction (above mid for buys, below mid for sells; negative values place slices passively). Default is 5 bps with `Ioc`. Press Ctrl+C to stop a running TWAP; the CLI finishes the current slice and prints a summary of accepted, rejected, blocked and remaining slices.
 
+### native-twap
+
+Unlike `twap`, which sends slices from your computer, `native-twap` uses Hyperliquid's built-in TWAP orders. The exchange continues executing these orders after the CLI exits. Native and HIP-3 perpetuals are supported.
+
+```bash
+node dist/cli.js native-twap list --address 0xYourAccountAddress --active
+node dist/cli.js native-twap watch --address 0xYourAccountAddress --samples 20 --interval 15
+node dist/cli.js native-twap fills --address 0xYourAccountAddress --days 7 --out twap-fills.csv
+
+# Dry-run by default; add --live to submit
+node dist/cli.js native-twap submit ETH buy 0.1 --minutes 30 --randomise --testnet
+node dist/cli.js native-twap cancel 123 --address 0xYourAccountAddress --testnet
+```
+
+Active order progress is calculated from executed fills when the original history entry is out of date. Watch JSON output is one JSON array per changed sample. Run `hl-twap native-twap --help` for all options.
+
+See the [Hyperliquid TWAP API guide](https://docs.siebly.com/hyperliquid/guides/hyperliquid-twap-api.html) to build the same workflow in TypeScript.
+
 ### positions
+
 
 ```bash
 node dist/cli.js positions --address 0xYourAccountAddress
@@ -210,7 +231,7 @@ node dist/cli.js cancel-all --coin ETH --live
 
 ## Security
 
-- Use a dedicated Hyperliquid API Wallet (Agent Wallet) for `HYPERLIQUID_PRIVATE_KEY`. API wallets can trade on behalf of your account and have no withdrawal permissions.
+- Use a dedicated Hyperliquid API Wallet (Agent Wallet) for `HYPERLIQUID_PRIVATE_KEY`. API wallets can trade on behalf of your account and have no withdrawal permissions. Grant any exchange API keys only the minimum permissions needed and restrict them with a strict IP whitelist.
 - Never use your main wallet private key, and never commit `.env` or share private keys.
 - `ladder`, `twap` and `cancel-all` are dry-runs by default. Review the dry-run output before adding `--live`.
 - Use `--testnet` to check that ladder, TWAP and cancellation orders are signed and submitted as expected without risking real money.

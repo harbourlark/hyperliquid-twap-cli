@@ -4,7 +4,7 @@
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { resolveExportFormat, type ExportFormat } from './schedule.js';
 
-export type CommandName = 'markets' | 'book' | 'ladder' | 'twap' | 'positions' | 'cancel-all';
+export type CommandName = 'markets' | 'book' | 'ladder' | 'twap' | 'native-twap' | 'positions' | 'cancel-all';
 
 export type MarketSort = 'volume' | 'funding' | 'oi';
 export type TimeInForce = 'Ioc' | 'Gtc' | 'Alo';
@@ -74,6 +74,28 @@ export interface CancelAllOptions {
   testnet: boolean;
 }
 
+export interface NativeTwapOptions {
+  command: 'native-twap';
+  action: 'list' | 'watch' | 'fills' | 'submit' | 'cancel';
+  address?: string;
+  coin?: string;
+  side?: 'buy' | 'sell';
+  size?: string;
+  id?: number;
+  minutes: number;
+  reduceOnly: boolean;
+  randomise: boolean;
+  active: boolean;
+  limit: number;
+  days: number;
+  samples: number;
+  interval: number;
+  out?: string;
+  live: boolean;
+  json: boolean;
+  testnet: boolean;
+}
+
 export interface HelpRequest {
   command: 'help';
   topic?: string;
@@ -88,6 +110,7 @@ export type ParsedCommand =
   | BookOptions
   | LadderOptions
   | TwapOptions
+  | NativeTwapOptions
   | PositionsOptions
   | CancelAllOptions
   | HelpRequest
@@ -179,7 +202,7 @@ function bool(value: OptionValue): boolean {
   return value === true;
 }
 
-export const COMMANDS: readonly CommandName[] = ['markets', 'book', 'ladder', 'twap', 'positions', 'cancel-all'];
+export const COMMANDS: readonly CommandName[] = ['markets', 'book', 'ladder', 'twap', 'native-twap', 'positions', 'cancel-all'];
 
 export function parseCliArgs(argv: string[]): ParsedCommand {
   const [first, ...rest] = argv;
@@ -377,6 +400,75 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
       return {
         command,
         ...(address !== undefined ? { address } : {}),
+        json: bool(values.json),
+        testnet: bool(values.testnet),
+      };
+    }
+    case 'native-twap': {
+      const nativeActions = ['list', 'watch', 'fills', 'submit', 'cancel'] as const;
+      const firstAction = rest[0] ?? 'list';
+      const initial = nativeActions.find(a => a === firstAction);
+      if (rest[0] !== undefined && !rest[0].startsWith('-') && !initial)
+        throw new UsageError('native-twap action must be list, watch, fills, submit or cancel');
+      const action = initial ?? 'list';
+      const args = initial ? rest.slice(1) : rest;
+      const common: OptionSpec = {
+        address: { type: 'string' },
+        coin: { type: 'string' },
+        json: { type: 'boolean' },
+        testnet: { type: 'boolean' },
+      };
+      const specific: Record<typeof action, OptionSpec> = {
+        list: { active: { type: 'boolean' }, id: { type: 'string' }, limit: { type: 'string' }, out: { type: 'string' } },
+        watch: { active: { type: 'boolean' }, id: { type: 'string' }, samples: { type: 'string' }, interval: { type: 'string' } },
+        fills: { id: { type: 'string' }, days: { type: 'string' }, out: { type: 'string' } },
+        submit: { minutes: { type: 'string' }, 'reduce-only': { type: 'boolean' }, randomise: { type: 'boolean' }, live: { type: 'boolean' }, 'dry-run': { type: 'boolean' } },
+        cancel: { live: { type: 'boolean' }, 'dry-run': { type: 'boolean' } },
+      };
+      const { values, positionals } = parse(args, { ...common, ...specific[action] }, true);
+      if (bool(values.help)) return { command: 'help', topic: command };
+      const address = str(values.address);
+      if (address !== undefined) assertAddress(address);
+      let coin = str(values.coin);
+      let side: 'buy' | 'sell' | undefined;
+      let size: string | undefined;
+      let idText = str(values.id);
+      if (action === 'submit') {
+        expectPositionals(positionals, 3, 'hl-twap native-twap submit <COIN> <buy|sell> <SIZE>');
+        if (coin !== undefined) throw new UsageError('Pass the coin as a positional argument to submit');
+        coin = parseCoin(positionals[0]);
+        side = parseSide(positionals[1]);
+        size = requireDecimal('SIZE', positionals[2]);
+      } else if (action === 'cancel') {
+        expectPositionals(positionals, 1, 'hl-twap native-twap cancel <ID>');
+        idText = positionals[0];
+        if (idText === undefined) throw new UsageError('TWAP ID is required');
+      } else expectPositionals(positionals, 0, 'hl-twap native-twap ' + action);
+      if (idText !== undefined && !/^\d+$/.test(idText))
+        throw new UsageError('TWAP ID must be a non-negative integer');
+      const id = idText === undefined ? undefined : parseInteger('id', idText, 0, 0);
+      const live = bool(values.live);
+      if (live && bool(values['dry-run'])) throw new UsageError('--live and --dry-run cannot be combined');
+      const out = str(values.out);
+      if (out !== undefined && !/\.(csv|json|jsonl)$/i.test(out))
+        throw new UsageError('--out must end in .csv, .json or .jsonl');
+      const samples = action === 'watch' ? parseInteger('samples', str(values.samples), 20, 1) : 1;
+      const interval = parseInteger('interval', str(values.interval), 15, 1);
+      return {
+        command, action,
+        ...(address !== undefined ? { address } : {}),
+        ...(coin !== undefined ? { coin } : {}),
+        ...(side !== undefined ? { side } : {}),
+        ...(size !== undefined ? { size } : {}),
+        ...(id !== undefined ? { id } : {}),
+        ...(out !== undefined ? { out } : {}),
+        minutes: parseInteger('minutes', str(values.minutes), 30, 5),
+        reduceOnly: bool(values['reduce-only']),
+        randomise: bool(values.randomise),
+        active: bool(values.active),
+        limit: parseInteger('limit', str(values.limit), 20, 1),
+        days: parseInteger('days', str(values.days), 7, 1, 365),
+        samples, interval, live,
         json: bool(values.json),
         testnet: bool(values.testnet),
       };

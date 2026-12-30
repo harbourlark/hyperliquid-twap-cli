@@ -7,6 +7,7 @@ import { runLadder } from './commands/ladder.js';
 import { runMarkets } from './commands/markets.js';
 import { runPositions } from './commands/positions.js';
 import { runTwap } from './commands/twap.js';
+import { runNativeTwap } from './commands/native-twap.js';
 import { loadDotEnv } from './hyperliquid.js';
 
 const VERSION = '1.1.0';
@@ -21,6 +22,7 @@ Commands:
   book         L2 order book snapshot or live WebSocket stream
   ladder       Scaled limit order ladder (dry-run by default)
   twap         Time-weighted slice execution (dry-run by default)
+  native-twap  Submit, monitor and cancel exchange-managed TWAP orders
   positions    Account margin summary, positions and open orders
   cancel-all   List or cancel open orders (dry-run by default)
 
@@ -75,6 +77,31 @@ const COMMAND_HELP: Record<string, string> = {
   --json           Print JSON instead of tables
   --testnet        Use Hyperliquid testnet
 `,
+  'native-twap': `Usage: hl-twap native-twap <list|watch|fills|submit|cancel> [options]
+
+  list       Show exchange-managed TWAP orders (default)
+  watch      Poll for changes to exchange-managed TWAP orders
+  fills      Show or export TWAP fills
+  submit     native-twap submit <COIN> <buy|sell> <SIZE> [--minutes N]
+  cancel     native-twap cancel <ID>
+
+  --address ADDRESS  Public account address (or HYPERLIQUID_ACCOUNT_ADDRESS)
+  --coin COIN        Filter by perpetual, including HIP-3 names such as xyz:XYZ100
+  --id ID            Filter list, watch or fills by TWAP ID
+  --active           Show only active orders (list, watch)
+  --limit N          Maximum orders to list (default 20)
+  --days N           Days of fills to download (default 7)
+  --samples N        Watch samples (default 20)
+  --interval SEC     Seconds between watch samples (default 15)
+  --out FILE         Export list or fills to .csv, .json or .jsonl
+  --minutes N        Duration of a submitted TWAP (default 30, minimum 5)
+  --reduce-only      Only reduce an existing position (submit)
+  --randomise        Randomise execution timing (submit)
+  --live             Send submit or cancel (requires HYPERLIQUID_PRIVATE_KEY)
+  --dry-run          Preview submit or cancel (default)
+  --json             Print JSON
+  --testnet          Use Hyperliquid testnet
+`,
   'cancel-all': `Usage: hl-twap cancel-all [--coin COIN] [--live] [--testnet]
 
   --coin COIN  Only cancel orders for this coin
@@ -124,6 +151,9 @@ export async function main(argv: string[]): Promise<number> {
       return 0;
     case 'twap':
       await runTwap(parsed);
+      return 0;
+    case 'native-twap':
+      await runNativeTwap(parsed);
       return 0;
     case 'positions':
       await runPositions(parsed);
