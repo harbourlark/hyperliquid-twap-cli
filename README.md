@@ -206,7 +206,7 @@ node dist/cli.js native-twap cancel 123 --address 0xYourAccountAddress --testnet
 
 Active order progress is calculated from executed fills when the original history entry is out of date. Watch JSON output is one JSON array per changed sample. Run `hl-twap native-twap --help` for all options.
 
-See the [Hyperliquid TWAP API guide](https://docs.siebly.com/hyperliquid/guides/hyperliquid-twap-api.html) to build the same workflow in TypeScript.
+See the [Hyperliquid orders guide](https://docs.siebly.com/hyperliquid/guides/orders.html) to place orders in your own TypeScript application.
 
 ### positions
 
