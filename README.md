@@ -63,7 +63,7 @@ hl-twap markets [--top N] [--sort volume|funding|oi] [--json] [--testnet]
 hl-twap book <COIN> [--levels N] [--once] [--duration SECONDS] [--testnet]
 hl-twap ladder <COIN> <buy|sell> <TOTAL_SIZE> --from <PRICE> --to <PRICE> --levels <N> [--post-only] [--reduce-only] [--live] [--testnet]
 hl-twap twap <COIN> <buy|sell> <TOTAL_SIZE> --slices <N> --interval <SECONDS> [--offset-bps <BPS>] [--tif Ioc|Gtc|Alo] [--reduce-only] [--dry-run] [--plan] [--max-spread-bps <BPS>] [--max-slippage-bps <BPS>] [--max-notional-usd <USD>] [--out <FILE>] [--format csv|json|jsonl] [--live] [--testnet]
-hl-twap native-twap <list|watch|fills|submit|cancel> [options]
+hl-twap native-twap <list|watch|fills|report|submit|cancel> [options]
 hl-twap positions [--address 0x...] [--testnet] [--json]
 hl-twap cancel-all [--coin <COIN>] [--live] [--testnet]
 ```
@@ -205,6 +205,21 @@ node dist/cli.js native-twap cancel 123 --address 0xYourAccountAddress --testnet
 ```
 
 Active order progress is calculated from executed fills when the original history entry is out of date. Watch JSON output is one JSON array per changed sample. Run `hl-twap native-twap --help` for all options.
+
+#### native-twap execution reports
+
+Generate a read-only execution report for native TWAP orders, including HIP-3 markets:
+
+```bash
+node dist/cli.js native-twap report --address 0xYourAccountAddress --days 7 --out execution.csv --save execution-data.json
+node dist/cli.js native-twap report --address 0xYourAccountAddress --id 123 --json
+node dist/cli.js native-twap report --from-file execution-data.json --coin ETH --out eth-execution.json
+```
+
+Each report shows completion, average execution price, volume participation, maker percentage and comparisons with the arrival price, estimated market VWAP and estimated market TWAP. Positive slippage in basis points means the average execution price was higher for a buy or lower for a sell than the benchmark. The arrival price is the opening price of the first available candle. Market benchmarks use the typical price of each candle, distributed across boundary candles according to time overlap. The command selects the shortest candle interval available for the age of the order. Missing candle data produces empty benchmark values.
+
+Live reports select orders created or updated within `--days` (default 7), plus active orders, and load each selected order from its beginning. `--id` selects a specific order regardless of age. Offline reports reuse the saved data without network requests and support `--id`, `--coin` and `--limit`. Reports use public account data and do not require a private key.
+
 
 See the [Hyperliquid orders guide](https://docs.siebly.com/hyperliquid/guides/orders.html) to place orders in your own TypeScript application.
 

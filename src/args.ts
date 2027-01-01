@@ -76,7 +76,9 @@ export interface CancelAllOptions {
 
 export interface NativeTwapOptions {
   command: 'native-twap';
-  action: 'list' | 'watch' | 'fills' | 'submit' | 'cancel';
+  action: 'list' | 'watch' | 'fills' | 'report' | 'submit' | 'cancel';
+  fromFile?: string;
+  save?: string;
   address?: string;
   coin?: string;
   side?: 'buy' | 'sell';
@@ -405,11 +407,11 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
       };
     }
     case 'native-twap': {
-      const nativeActions = ['list', 'watch', 'fills', 'submit', 'cancel'] as const;
+      const nativeActions = ['list', 'watch', 'fills', 'report', 'submit', 'cancel'] as const;
       const firstAction = rest[0] ?? 'list';
       const initial = nativeActions.find(a => a === firstAction);
       if (rest[0] !== undefined && !rest[0].startsWith('-') && !initial)
-        throw new UsageError('native-twap action must be list, watch, fills, submit or cancel');
+        throw new UsageError('native-twap action must be list, watch, fills, report, submit or cancel');
       const action = initial ?? 'list';
       const args = initial ? rest.slice(1) : rest;
       const common: OptionSpec = {
@@ -422,6 +424,7 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
         list: { active: { type: 'boolean' }, id: { type: 'string' }, limit: { type: 'string' }, out: { type: 'string' } },
         watch: { active: { type: 'boolean' }, id: { type: 'string' }, samples: { type: 'string' }, interval: { type: 'string' } },
         fills: { id: { type: 'string' }, days: { type: 'string' }, out: { type: 'string' } },
+        report: { id: { type: 'string' }, days: { type: 'string' }, limit: { type: 'string' }, out: { type: 'string' }, 'from-file': { type: 'string' }, save: { type: 'string' } },
         submit: { minutes: { type: 'string' }, 'reduce-only': { type: 'boolean' }, randomise: { type: 'boolean' }, live: { type: 'boolean' }, 'dry-run': { type: 'boolean' } },
         cancel: { live: { type: 'boolean' }, 'dry-run': { type: 'boolean' } },
       };
@@ -452,6 +455,14 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
       const out = str(values.out);
       if (out !== undefined && !/\.(csv|json|jsonl)$/i.test(out))
         throw new UsageError('--out must end in .csv, .json or .jsonl');
+      const fromFile = str(values['from-file']);
+      const save = str(values.save);
+      if (fromFile !== undefined) {
+        if (!fromFile.trim()) throw new UsageError('--from-file requires a file path');
+        if (address !== undefined || values.days !== undefined || save !== undefined || bool(values.testnet))
+          throw new UsageError('--from-file cannot be combined with --address, --days, --save or --testnet');
+      }
+      if (save !== undefined && !save.toLowerCase().endsWith('.json')) throw new UsageError('--save must end in .json');
       const samples = action === 'watch' ? parseInteger('samples', str(values.samples), 20, 1) : 1;
       const interval = parseInteger('interval', str(values.interval), 15, 1);
       return {
@@ -462,6 +473,8 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
         ...(size !== undefined ? { size } : {}),
         ...(id !== undefined ? { id } : {}),
         ...(out !== undefined ? { out } : {}),
+        ...(fromFile !== undefined ? { fromFile } : {}),
+        ...(save !== undefined ? { save } : {}),
         minutes: parseInteger('minutes', str(values.minutes), 30, 5),
         reduceOnly: bool(values['reduce-only']),
         randomise: bool(values.randomise),

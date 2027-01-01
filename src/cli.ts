@@ -77,23 +77,26 @@ const COMMAND_HELP: Record<string, string> = {
   --json           Print JSON instead of tables
   --testnet        Use Hyperliquid testnet
 `,
-  'native-twap': `Usage: hl-twap native-twap <list|watch|fills|submit|cancel> [options]
+  'native-twap': `Usage: hl-twap native-twap <list|watch|fills|report|submit|cancel> [options]
 
   list       Show exchange-managed TWAP orders (default)
   watch      Poll for changes to exchange-managed TWAP orders
   fills      Show or export TWAP fills
+  report     Compare TWAP execution with market prices and volume
   submit     native-twap submit <COIN> <buy|sell> <SIZE> [--minutes N]
   cancel     native-twap cancel <ID>
 
   --address ADDRESS  Public account address (or HYPERLIQUID_ACCOUNT_ADDRESS)
   --coin COIN        Filter by perpetual, including HIP-3 names such as xyz:XYZ100
-  --id ID            Filter list, watch or fills by TWAP ID
+  --id ID            Filter list, watch, fills or report by TWAP ID
   --active           Show only active orders (list, watch)
-  --limit N          Maximum orders to list (default 20)
-  --days N           Days of fills to download (default 7)
+  --limit N          Maximum orders to list or report (default 20)
+  --days N           Days of fills or orders to report (default 7)
   --samples N        Watch samples (default 20)
   --interval SEC     Seconds between watch samples (default 15)
-  --out FILE         Export list or fills to .csv, .json or .jsonl
+  --out FILE         Export list, fills or report to .csv, .json or .jsonl
+  --save FILE        Save report input data to a .json archive (report)
+  --from-file FILE   Generate a report offline from a saved archive (report)
   --minutes N        Duration of a submitted TWAP (default 30, minimum 5)
   --reduce-only      Only reduce an existing position (submit)
   --randomise        Randomise execution timing (submit)

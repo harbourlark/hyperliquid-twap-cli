@@ -5,6 +5,7 @@ import type { RestClient, SubmitTwapOrderRequest, TwapHistoryEntry, TwapSliceFil
 import { assertAddress, UsageError, type NativeTwapOptions } from '../args.js';
 import { createRestClient, requirePrivateKey } from '../hyperliquid.js';
 import { renderTable } from '../table.js';
+import { getTwapReport } from './twap-report.js';
 
 type Client = Pick<RestClient, 'getTwapHistory' | 'getUserTwapSliceFillsByTime' | 'getPerpAssetContexts' | 'submitTwapOrder' | 'cancelTwapOrder'>;
 
@@ -151,7 +152,7 @@ async function printRows(rows: Record<string, Cell>[], options: NativeTwapOption
 export async function runNativeTwap(options: NativeTwapOptions): Promise<void> {
   const network = options.testnet ? 'testnet' : 'mainnet';
   const publicClient = createRestClient(options.testnet);
-  const address = options.address ?? process.env.HYPERLIQUID_ACCOUNT_ADDRESS?.trim();
+  const address = options.fromFile ? undefined : options.address ?? process.env.HYPERLIQUID_ACCOUNT_ADDRESS?.trim();
   if (address !== undefined) assertAddress(address);
   const matches = (coin: string): boolean =>
     options.coin === undefined || coin.toLowerCase() === options.coin.toLowerCase();
@@ -191,6 +192,15 @@ export async function runNativeTwap(options: NativeTwapOptions): Promise<void> {
         value: rounded(Number(fill.px) * Number(fill.sz)),
       }));
     await printRows(rows, options, ['time', 'twapId', 'coin', 'side', 'price', 'size', 'value']);
+    return;
+  }
+
+  if (options.action === 'report') {
+    const rows = await getTwapReport(options, options.fromFile ? undefined : address, publicClient,
+      (user, start, end) => loadFills(publicClient, user, start, end));
+    await printRows(rows.map(r => ({ ...r })), options,
+      ['twapId', 'coin', 'side', 'status', 'executedSize', 'completionPercent', 'averagePrice',
+       'marketVwap', 'arrivalSlippageBps', 'vwapSlippageBps', 'participationPercent']);
     return;
   }
 
