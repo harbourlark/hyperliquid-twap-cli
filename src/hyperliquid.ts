@@ -7,6 +7,7 @@ import {
   RestClient,
   WebsocketClient,
   type OrderBookResponse,
+  type PerpDex,
   type PerpAsset,
   type PerpAssetContext,
 } from '@siebly/hyperliquid-api';
@@ -76,6 +77,37 @@ export async function loadPerpMarkets(client: RestClient): Promise<PerpMarket[]>
     }
   });
   return markets;
+}
+
+export async function resolveHip3Dex(client: RestClient, requested: string): Promise<string> {
+  const dexs = (await client.getPerpDexs()).filter((dex): dex is PerpDex => dex !== null);
+  const found = dexs.find((dex) => dex.name === requested)
+    ?? dexs.find((dex) => dex.name.toLowerCase() === requested.toLowerCase());
+  if (!found) {
+    throw new Error('Unknown HIP-3 DEX "' + requested + '". Available: ' + (dexs.map((dex) => dex.name).join(', ') || 'none') + '.');
+  }
+  return found.name;
+}
+
+/** Read-only market list for one or all HIP-3 DEXs. Do not use its indexes to submit orders. */
+export async function loadHip3Markets(client: RestClient, requested: string): Promise<PerpMarket[]> {
+  const names = requested.toLowerCase() === 'all'
+    ? (await client.getPerpDexs()).flatMap((dex) => dex ? [dex.name] : [])
+    : [await resolveHip3Dex(client, requested)];
+  const result: PerpMarket[] = [];
+  for (let i = 0; i < names.length; i += 4) {
+    const batch = await Promise.all(names.slice(i, i + 4).map(async (dex) => {
+      const [meta, contexts] = await client.getPerpAssetContexts({ dex });
+      const markets: PerpMarket[] = [];
+      meta.universe.forEach((asset, index) => {
+        const context = contexts[index];
+        if (context && !asset.isDelisted) markets.push({ index, asset, context });
+      });
+      return markets;
+    }));
+    for (const markets of batch) result.push(...markets);
+  }
+  return result;
 }
 
 /** Finds a perpetual by name, matching exactly first and then case-insensitively. */

@@ -11,6 +11,7 @@ export type TimeInForce = 'Ioc' | 'Gtc' | 'Alo';
 
 export interface MarketsOptions {
   command: 'markets';
+  dex?: string;
   top: number;
   sort: MarketSort;
   json: boolean;
@@ -62,6 +63,7 @@ export interface TwapOptions {
 
 export interface PositionsOptions {
   command: 'positions';
+  dex?: string;
   address?: string;
   json: boolean;
   testnet: boolean;
@@ -206,6 +208,14 @@ function bool(value: OptionValue): boolean {
 
 export const COMMANDS: readonly CommandName[] = ['markets', 'book', 'ladder', 'twap', 'native-twap', 'positions', 'cancel-all'];
 
+function parseDex(value: OptionValue): string | undefined {
+  const dex = str(value);
+  if (dex !== undefined && !/^[A-Za-z0-9_-]+$/.test(dex)) {
+    throw new UsageError('--dex must be a HIP-3 DEX name, received "' + dex + '"');
+  }
+  return dex;
+}
+
 export function parseCliArgs(argv: string[]): ParsedCommand {
   const [first, ...rest] = argv;
   if (first === undefined || first === 'help' || first === '--help' || first === '-h') {
@@ -223,6 +233,7 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
     case 'markets': {
       const { values } = parse(rest, {
         top: { type: 'string' },
+        dex: { type: 'string' },
         sort: { type: 'string' },
         json: { type: 'boolean' },
         testnet: { type: 'boolean' },
@@ -232,8 +243,10 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
       if (sort !== 'volume' && sort !== 'funding' && sort !== 'oi') {
         throw new UsageError(`--sort must be volume, funding or oi, received "${sort}"`);
       }
+      const dex = parseDex(values.dex);
       return {
         command,
+        ...(dex !== undefined ? { dex } : {}),
         top: parseInteger('top', str(values.top), 20, 1, 1000),
         sort,
         json: bool(values.json),
@@ -390,18 +403,21 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
     case 'positions': {
       const { values, positionals } = parse(rest, {
         address: { type: 'string' },
+        dex: { type: 'string' },
         json: { type: 'boolean' },
         testnet: { type: 'boolean' },
       }, true);
       if (bool(values.help)) return { command: 'help', topic: command };
       expectPositionals(positionals, 0, 'hl-twap positions [--address 0x...]');
       const address = str(values.address);
+      const dex = parseDex(values.dex);
       if (address !== undefined) {
         assertAddress(address);
       }
       return {
         command,
         ...(address !== undefined ? { address } : {}),
+        ...(dex !== undefined ? { dex } : {}),
         json: bool(values.json),
         testnet: bool(values.testnet),
       };

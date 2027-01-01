@@ -1,6 +1,6 @@
 import type { PositionsOptions } from '../args.js';
 import { assertAddress, UsageError } from '../args.js';
-import { createRestClient } from '../hyperliquid.js';
+import { createRestClient, resolveHip3Dex } from '../hyperliquid.js';
 import { decimalToString, parseDecimal } from '../decimal.js';
 import { formatPercent, formatPriceDisplay, formatUsd, renderTable } from '../table.js';
 
@@ -12,17 +12,19 @@ export async function runPositions(options: PositionsOptions): Promise<void> {
   assertAddress(address);
 
   const client = createRestClient(options.testnet);
+  const dex = options.dex ? await resolveHip3Dex(client, options.dex) : undefined;
+  const account = { user: address, ...(dex ? { dex } : {}) };
   const [summary, openOrders] = await Promise.all([
-    client.getPerpAccountSummary({ user: address }),
-    client.getOpenOrders({ user: address }),
+    client.getPerpAccountSummary(account),
+    client.getOpenOrders(account),
   ]);
 
   if (options.json) {
-    console.log(JSON.stringify({ network: options.testnet ? 'testnet' : 'mainnet', address, summary, openOrders }, null, 2));
+    console.log(JSON.stringify({ network: options.testnet ? 'testnet' : 'mainnet', ...(dex ? { dex } : {}), address, summary, openOrders }, null, 2));
     return;
   }
 
-  console.log(`Account ${address} (${options.testnet ? 'testnet' : 'mainnet'})\n`);
+  console.log(`Account ${address} (${options.testnet ? 'testnet' : 'mainnet'})${dex ? ', HIP-3 DEX ' + dex : ''}\n`);
   console.log(`Account value      ${formatUsd(Number(summary.marginSummary.accountValue))} USD`);
   console.log(`Total position     ${formatUsd(Number(summary.marginSummary.totalNtlPos))} USD`);
   console.log(`Margin used        ${formatUsd(Number(summary.marginSummary.totalMarginUsed))} USD`);

@@ -59,12 +59,12 @@ Copy `.env.example` to `.env` and fill in the values you need. Public commands s
 ## Commands
 
 ```text
-hl-twap markets [--top N] [--sort volume|funding|oi] [--json] [--testnet]
+hl-twap markets [--top N] [--sort volume|funding|oi] [--dex NAME|all] [--json] [--testnet]
 hl-twap book <COIN> [--levels N] [--once] [--duration SECONDS] [--testnet]
 hl-twap ladder <COIN> <buy|sell> <TOTAL_SIZE> --from <PRICE> --to <PRICE> --levels <N> [--post-only] [--reduce-only] [--live] [--testnet]
 hl-twap twap <COIN> <buy|sell> <TOTAL_SIZE> --slices <N> --interval <SECONDS> [--offset-bps <BPS>] [--tif Ioc|Gtc|Alo] [--reduce-only] [--dry-run] [--plan] [--max-spread-bps <BPS>] [--max-slippage-bps <BPS>] [--max-notional-usd <USD>] [--out <FILE>] [--format csv|json|jsonl] [--live] [--testnet]
 hl-twap native-twap <list|watch|fills|report|submit|cancel> [options]
-hl-twap positions [--address 0x...] [--testnet] [--json]
+hl-twap positions [--address 0x...] [--dex NAME] [--testnet] [--json]
 hl-twap cancel-all [--coin <COIN>] [--live] [--testnet]
 ```
 
@@ -90,6 +90,17 @@ Hyperliquid perpetuals (mainnet), top 5 of 178 by volume
 ```
 
 Funding is the hourly rate annualised over 24 x 365 hours.
+
+### HIP-3 markets
+
+```bash
+node dist/cli.js markets --dex xyz --top 10
+node dist/cli.js markets --dex all --sort oi --json
+node dist/cli.js book xyz:XYZ100 --once
+node dist/cli.js positions --address 0xYourAccountAddress --dex xyz
+```
+
+These read-only commands list HIP-3 perpetual markets, show or stream a HIP-3 order book, and read an account's positions and open orders on one HIP-3 DEX. No private key is required. Without `--dex`, `markets` and `positions` use the main perpetual DEX. The `ladder`, `twap` and `cancel-all` commands also use the main DEX. See the [Hyperliquid HIP-3 API guide](https://docs.siebly.com/hyperliquid/guides/hyperliquid-hip3-api.html).
 
 ### book
 

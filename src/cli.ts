@@ -30,15 +30,17 @@ Run "hl-twap <command> --help" for command options.
 `;
 
 const COMMAND_HELP: Record<string, string> = {
-  markets: `Usage: hl-twap markets [--top N] [--sort volume|funding|oi] [--json] [--testnet]
+  markets: `Usage: hl-twap markets [--top N] [--sort volume|funding|oi] [--dex NAME|all] [--json] [--testnet]
 
   --top N        Number of markets to show (default 20)
   --sort FIELD   Sort by volume (default), funding or oi
+  --dex NAME     Show a HIP-3 DEX, or all to show every HIP-3 DEX
   --json         Print JSON instead of a table
   --testnet      Use Hyperliquid testnet
 `,
   book: `Usage: hl-twap book <COIN> [--levels N] [--once] [--duration SECONDS] [--testnet]
 
+  COIN                 Perpetual name, or a HIP-3 name such as xyz:XYZ100
   --levels N           Depth levels to display (default 10, max 20)
   --once               Print one REST snapshot and exit
   --duration SECONDS   Stop the live stream after this many seconds
@@ -71,9 +73,10 @@ const COMMAND_HELP: Record<string, string> = {
   --live                   Submit each slice (requires HYPERLIQUID_PRIVATE_KEY)
   --testnet                Use Hyperliquid testnet
 `,
-  positions: `Usage: hl-twap positions [--address 0x...] [--json] [--testnet]
+  positions: `Usage: hl-twap positions [--address 0x...] [--dex NAME] [--json] [--testnet]
 
   --address 0x...  Account address (defaults to HYPERLIQUID_ACCOUNT_ADDRESS)
+  --dex NAME       Show positions and open orders on one HIP-3 DEX
   --json           Print JSON instead of tables
   --testnet        Use Hyperliquid testnet
 `,

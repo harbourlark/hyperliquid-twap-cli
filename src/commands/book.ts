@@ -1,6 +1,6 @@
 import type { OrderBookLevel, OrderBookResponse } from '@siebly/hyperliquid-api';
 import type { BookOptions } from '../args.js';
-import { createRestClient, createWebsocketClient, findMarket, loadPerpMarkets } from '../hyperliquid.js';
+import { createRestClient, createWebsocketClient, findMarket, loadHip3Markets, loadPerpMarkets } from '../hyperliquid.js';
 import { type Column, formatPriceDisplay, formatTime, renderTable } from '../table.js';
 
 interface BookStats {
@@ -89,6 +89,14 @@ function trimZeros(text: string): string {
 
 async function resolveCoin(options: BookOptions): Promise<string> {
   const client = createRestClient(options.testnet);
+  const separator = options.coin.indexOf(':');
+  if (separator !== -1) {
+    const dex = options.coin.slice(0, separator);
+    if (!dex || dex.toLowerCase() === 'all' || separator === options.coin.length - 1) {
+      throw new Error('Use a HIP-3 market name such as xyz:XYZ100.');
+    }
+    return findMarket(await loadHip3Markets(client, dex), options.coin).asset.name;
+  }
   const markets = await loadPerpMarkets(client);
   return findMarket(markets, options.coin).asset.name;
 }

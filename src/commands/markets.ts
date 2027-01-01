@@ -1,5 +1,5 @@
 import type { MarketsOptions } from '../args.js';
-import { createRestClient, loadPerpMarkets } from '../hyperliquid.js';
+import { createRestClient, loadHip3Markets, loadPerpMarkets } from '../hyperliquid.js';
 import { formatCompactUsd, formatPercent, formatPriceDisplay, renderTable } from '../table.js';
 
 const HOURS_PER_YEAR = 24 * 365;
@@ -18,7 +18,7 @@ export interface MarketRow {
 
 export async function runMarkets(options: MarketsOptions): Promise<void> {
   const client = createRestClient(options.testnet);
-  const markets = await loadPerpMarkets(client);
+  const markets = options.dex ? await loadHip3Markets(client, options.dex) : await loadPerpMarkets(client);
 
   const rows: MarketRow[] = markets.map(({ asset, context }) => {
     const mid = context.midPx ?? context.markPx;
@@ -46,12 +46,12 @@ export async function runMarkets(options: MarketsOptions): Promise<void> {
   const top = rows.slice(0, options.top);
 
   if (options.json) {
-    console.log(JSON.stringify({ network: options.testnet ? 'testnet' : 'mainnet', sort: options.sort, markets: top }, null, 2));
+    console.log(JSON.stringify({ network: options.testnet ? 'testnet' : 'mainnet', ...(options.dex ? { dex: options.dex } : {}), sort: options.sort, markets: top }, null, 2));
     return;
   }
 
   console.log(
-    `Hyperliquid perpetuals (${options.testnet ? 'testnet' : 'mainnet'}), top ${top.length} of ${rows.length} by ${options.sort}\n`,
+    `Hyperliquid ${options.dex ? 'HIP-3 (' + options.dex + ') ' : ''}perpetuals (${options.testnet ? 'testnet' : 'mainnet'}), top ${top.length} of ${rows.length} by ${options.sort}\n`,
   );
   console.log(
     renderTable(
